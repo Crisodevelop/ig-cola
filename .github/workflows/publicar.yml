@@ -70,7 +70,7 @@ jobs:
           if [ -n "$(git status --porcelain cola LATIDO.txt)" ]; then
             git config user.name "ig-cola"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add cola LATIDO.txt
+            git add cola LATIDO.txt TOKEN_EXPIRA.txt
             git commit -m "$(git diff --cached --name-only | grep -q '^cola/' && echo publicado || echo latido) $(date -u +%F)"
             git push
           fi

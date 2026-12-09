@@ -88,7 +88,17 @@ def main():
     gh("secret", "set", "IG_TOKEN", entrada=tok)
     if uid:
         gh("secret", "set", "IG_USER_ID", entrada=uid)
-    gh("variable", "set", "IG_TOKEN_EXPIRA", "--body", expira)
+    # La fecha va a un archivo del repo, NO a una variable de GitHub: escribir
+    # variables pide un permiso que el GH_PAT de Criso no tiene, y el 9 dic 2026
+    # petó justo aquí, después de haber guardado ya el token.
+    import pathlib
+    pathlib.Path("TOKEN_EXPIRA.txt").write_text(expira + "\n")
+    for cmd in (["git", "add", "TOKEN_EXPIRA.txt"],
+                ["git", "-c", "user.name=ig-cola",
+                 "-c", "user.email=ig-cola@users.noreply.github.com",
+                 "commit", "-m", f"token nuevo, vale hasta {expira[:10]}"],
+                ["git", "push"]):
+        subprocess.run(cmd, check=True, capture_output=True)
     try:
         gh("secret", "delete", "IG_CODE")      # un código gastado no se guarda
     except subprocess.CalledProcessError:

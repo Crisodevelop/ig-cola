@@ -193,6 +193,31 @@ def esperar_hasta(fecha):
         time.sleep(falta)
 
 
+EXPIRA = RAIZ / "TOKEN_EXPIRA.txt"
+
+
+def expira_leer():
+    """Cuándo caduca el token.
+
+    Vive en un archivo del repo y no en una variable de GitHub a propósito:
+    escribir variables pide un permiso extra en el GH_PAT que el de Criso no
+    tiene, y el 9 dic 2026 eso hizo petar el canje DESPUÉS de haber guardado
+    ya el token. Commitearlo usa el push que el workflow hace igualmente para
+    la cola y el latido, así que no pide nada nuevo. La variable se sigue
+    leyendo como respaldo, por si quedó de antes.
+    """
+    if EXPIRA.exists():
+        t = EXPIRA.read_text().strip()
+        if t:
+            return t
+    return os.environ.get("IG_TOKEN_EXPIRA", "").strip()
+
+
+def expira_guardar(cuando: str):
+    EXPIRA.write_text(cuando + "\n")
+    os.environ["IG_TOKEN_EXPIRA"] = cuando
+
+
 def renovar():
     """Renueva el token (dura 60 días) y lo guarda de vuelta en GitHub.
 
@@ -205,7 +230,7 @@ def renovar():
     """
     import subprocess
     import requests
-    exp = os.environ.get("IG_TOKEN_EXPIRA", "").strip()
+    exp = expira_leer()
     ahora = datetime.now(timezone.utc)
     if exp and (datetime.fromisoformat(exp) - ahora).days > 50:
         return
@@ -215,7 +240,7 @@ def renovar():
         # entre septiembre y noviembre de 2026.
         print("::warning title=Falta GH_PAT::El token de Instagram NO se puede "
               "renovar solo y morirá a los 60 días. Crea un PAT fino para este "
-              "repo (secrets: write, contents: write) y guárdalo como GH_PAT.")
+              "repo, con «Secrets: Read and write») y guárdalo como GH_PAT.")
         return
     r = requests.get(f"{API}/refresh_access_token", timeout=60, params={
         "grant_type": "ig_refresh_token", "access_token": os.environ["IG_TOKEN"]})
@@ -231,10 +256,8 @@ def renovar():
     repo = os.environ["GITHUB_REPOSITORY"]
     subprocess.run(["gh", "secret", "set", "IG_TOKEN", "--repo", repo],
                    input=nuevo, text=True, check=True, capture_output=True)
-    subprocess.run(["gh", "variable", "set", "IG_TOKEN_EXPIRA", "--repo", repo,
-                    "--body", expira], check=True, capture_output=True)
     os.environ["IG_TOKEN"] = nuevo
-    os.environ["IG_TOKEN_EXPIRA"] = expira
+    expira_guardar(expira)           # al archivo: el push del workflow lo sube
     print(f"  ✓ token renovado, vale hasta {expira[:10]}")
 
 
@@ -246,9 +269,9 @@ def quien_soy():
 
 
 def token_vigente():
-    exp = os.environ.get("IG_TOKEN_EXPIRA", "").strip()
+    exp = expira_leer()
     if not exp:
-        print("  (sin IG_TOKEN_EXPIRA: no se puede avisar de la caducidad)")
+        print("  (sin fecha de caducidad: no se puede avisar)")
         return
     quedan = (datetime.fromisoformat(exp) - datetime.now(timezone.utc)).days
     if quedan < AVISO_DIAS:
