@@ -1,0 +1,28 @@
+name: Probar el catalogo de audio
+on:
+  workflow_dispatch:
+    inputs:
+      q: { description: "Que cancion buscar", required: false, default: "" }
+permissions: { contents: read }
+jobs:
+  buscar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Buscar audio
+        env:
+          T: ${{ secrets.IG_TOKEN }}
+          U: ${{ secrets.IG_USER_ID }}
+          Q: ${{ inputs.q }}
+        run: |
+          for host in graph.instagram.com graph.facebook.com; do
+            for tipo in music original_sound; do
+              echo "=== $host · $tipo ==="
+              curl -sS -G "https://$host/v23.0/ig_audio" \
+                --data-urlencode "audio_type=$tipo" \
+                --data-urlencode "user_id=$U" \
+                ${Q:+--data-urlencode "search_query=$Q"} \
+                --data-urlencode "access_token=$T" | head -c 900
+              echo; echo
+            done
+          done
