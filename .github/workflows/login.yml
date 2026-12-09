@@ -1,0 +1,36 @@
+name: Canjear el código de Instagram
+
+# A mano, cuando el token se murió y hay que sacar uno nuevo. Se corre aquí y
+# no en la Mac porque la red de Criso bloquea Instagram con Cisco Umbrella; el
+# runner de GitHub no tiene ese filtro.
+#
+# El código llega como SECRET y no como input: los inputs de workflow_dispatch
+# se ven en la página del run, y este repo es público.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: login
+  cancel-in-progress: false
+
+jobs:
+  canjear:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet requests
+      - name: Canjear el código
+        env:
+          IG_CODE: ${{ secrets.IG_CODE }}
+          IG_APP_SECRET: ${{ secrets.IG_APP_SECRET }}
+          IG_APP_ID: ${{ vars.IG_APP_ID }}
+          IG_REDIRECT: ${{ vars.IG_REDIRECT }}
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: python3 canjear.py
