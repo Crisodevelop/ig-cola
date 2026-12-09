@@ -71,6 +71,9 @@ def huella(d: Path) -> str:
     if v.exists():
         h.update(v.read_bytes())          # lleva dentro el sha256 del mp4
     h.update((d / "caption.txt").read_bytes())
+    c = d / "comentario.txt"
+    if c.exists():                       # las entradas sin comentario no cambian
+        h.update(c.read_bytes())
     return h.hexdigest()
 
 
@@ -325,6 +328,34 @@ def publicar(d: Path, fecha, prueba, uid):
     except SystemExit as e:
         print(f"  (publicado, pero no se pudo leer el enlace: {e})")
     print(f"  ✓ PUBLICADO {registro.get('permalink', mid)}")
+    comentar(d, mid)
+
+
+def comentar(d: Path, mid: str):
+    """Deja el primer comentario puesto, si la entrada trae uno.
+
+    NO lo fija: la API de Instagram no tiene ningún campo para fijar un
+    comentario, en ningún endpoint. Lo comprobé en su documentación el 9 dic
+    2026 (nodo IG Comment: from, hidden, id, like_count, media, parent_id,
+    replies, text, timestamp, user, username; ninguno sirve). Fijarlo es un
+    toque a mano desde el teléfono. Lo que gana publicándolo aquí es que el
+    comentario está desde el segundo uno y no hay que escribirlo medio dormido.
+
+    Si falla, NO se cae: el reel ya está publicado y perderlo por un comentario
+    sería absurdo. Se avisa y punto.
+    """
+    f = d / "comentario.txt"
+    if not f.exists():
+        return
+    texto = f.read_text().strip()
+    if not texto:
+        return
+    try:
+        cid = _pedir("POST", f"{mid}/comments", message=texto)["id"]
+        print(f"  ✓ comentario puesto ({cid}). FÍJALO A MANO desde la app: "
+              "la API no puede.")
+    except SystemExit as e:
+        print(f"::warning title=Comentario no publicado::{e}")
 
 
 def publicar_reel(d: Path, fecha, prueba, uid, caption, v):
