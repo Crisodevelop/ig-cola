@@ -44,6 +44,19 @@ def fotos(d: Path):
     return sorted(d.glob("*.jpg"), key=lambda p: int(p.stem))
 
 
+def video(d: Path):
+    """La ficha del reel, o None si la entrada es un carrusel.
+
+    El mp4 NO vive en el repo: pesa 40-70 MB y en git se queda para siempre.
+    Vive como asset de una release y aquí solo queda su URL y su sha256. El
+    sha256 es lo que hace que la aprobación siga valiendo: antes de darle la
+    URL a Meta se descarga y se comprueba que los bytes son los que Criso
+    aprobó, no otros que alguien subiera encima con el mismo nombre.
+    """
+    f = d / "video.json"
+    return json.loads(f.read_text()) if f.exists() else None
+
+
 def huella(d: Path) -> str:
     """Huella de lo que se aprobó: cada foto con su nombre, y el caption.
 
@@ -54,6 +67,9 @@ def huella(d: Path) -> str:
     for f in fotos(d):
         h.update(f.name.encode())
         h.update(f.read_bytes())
+    v = d / "video.json"
+    if v.exists():
+        h.update(v.read_bytes())          # lleva dentro el sha256 del mp4
     h.update((d / "caption.txt").read_bytes())
     return h.hexdigest()
 
@@ -131,6 +147,40 @@ def urls_publicas(fecha, lista):
     return salida
 
 
+def url_video(v):
+    """Comprueba el asset de la release antes de enseñárselo a Meta.
+
+    Mismo criterio que con las fotos: si la descarga falla, Meta solo dice
+    «media download has failed» y no hay forma de saber por qué. Aquí se baja
+    entero y se compara el sha256 con el que se aprobó.
+    """
+    import requests
+    for clave, nombre in (("url", "el video"), ("cover_url", "la portada")):
+        url = v.get(clave)
+        if not url:
+            continue
+        esperado = v["sha256"] if clave == "url" else v.get("cover_sha256")
+        bien = False
+        for intento in range(4):
+            try:
+                r = requests.get(url, timeout=300)
+                if r.status_code == 200:
+                    real = hashlib.sha256(r.content).hexdigest()
+                    if esperado and real != esperado:
+                        sys.exit(f"{nombre} que hay colgado NO es el aprobado "
+                                 f"(sha256 {real[:12]} contra {esperado[:12]}). "
+                                 "No se llama a Meta.")
+                    bien = True
+                    break
+            except requests.RequestException:
+                pass
+            time.sleep(5 * (intento + 1))
+        if not bien:
+            sys.exit(f"no se pudo descargar {nombre} desde {url}; no se llama a Meta")
+        print(f"  ✓ {nombre} comprobado ({len(r.content)/1e6:.1f} MB)")
+    return v["url"], v.get("cover_url")
+
+
 def esperar_hasta(fecha):
     objetivo = datetime.strptime(fecha, "%Y-%m-%d").replace(
         hour=HORA[0], minute=HORA[1], tzinfo=RD)
@@ -160,7 +210,12 @@ def renovar():
     if exp and (datetime.fromisoformat(exp) - ahora).days > 50:
         return
     if not os.environ.get("GH_TOKEN"):
-        print("  (sin GH_PAT: el token no se renueva solo)")
+        # Esto NO es una nota al pie: sin GH_PAT el token muere a los 60 días
+        # y la cola deja de publicar en silencio. Es exactamente lo que pasó
+        # entre septiembre y noviembre de 2026.
+        print("::warning title=Falta GH_PAT::El token de Instagram NO se puede "
+              "renovar solo y morirá a los 60 días. Crea un PAT fino para este "
+              "repo (secrets: write, contents: write) y guárdalo como GH_PAT.")
         return
     r = requests.get(f"{API}/refresh_access_token", timeout=60, params={
         "grant_type": "ig_refresh_token", "access_token": os.environ["IG_TOKEN"]})
@@ -203,8 +258,12 @@ def token_vigente():
 
 
 def publicar(d: Path, fecha, prueba, uid):
-    lista = fotos(d)
     caption = (d / "caption.txt").read_text().strip()
+    v = video(d)
+    if v:
+        return publicar_reel(d, fecha, prueba, uid, caption, v)
+
+    lista = fotos(d)
     urls = urls_publicas(fecha, lista)
 
     hijos = []
@@ -245,6 +304,75 @@ def publicar(d: Path, fecha, prueba, uid):
     print(f"  ✓ PUBLICADO {registro.get('permalink', mid)}")
 
 
+def publicar_reel(d: Path, fecha, prueba, uid, caption, v):
+    """Un reel: un solo contenedor, sin hijos.
+
+    Dos diferencias con el carrusel, y las dos muerden:
+    · Meta TRANSCODIFICA el video, así que el contenedor tarda minutos, no
+      segundos. Con los 5 minutos del carrusel se quedaba corto; aquí son 12.
+    · La portada va en `cover_url`. Sin ella Instagram elige el cuadro que le
+      da la gana, que en estos reels suele ser Criso con los ojos a medio
+      cerrar. `share_to_feed` lo deja también en el perfil, no solo en reels.
+    """
+    url, cover = url_video(v)
+    datos = {"media_type": "REELS", "video_url": url, "caption": caption,
+             "share_to_feed": "true"}
+    if cover:
+        datos["cover_url"] = cover
+    cont = _pedir("POST", f"{uid}/media", **datos)["id"]
+    print(f"  contenedor del reel: {cont} ({v.get('dur', '?')} s)")
+
+    for i in range(72):                   # hasta 12 minutos
+        st = _pedir("GET", cont, fields="status_code")["status_code"]
+        if st == "FINISHED":
+            break
+        if st in ("ERROR", "EXPIRED"):
+            sys.exit(f"el contenedor quedó en {st}")
+        if i and i % 6 == 0:
+            print(f"  … {st}, {i*10//60} min")
+        time.sleep(10)
+    else:
+        sys.exit("el contenedor no llegó a FINISHED en 12 minutos")
+    print("  contenedor listo (FINISHED)")
+
+    if prueba:
+        print("  PRUEBA: todo bien hasta aquí. No se publica nada.")
+        return
+
+    esperar_hasta(fecha)
+    mid = _pedir("POST", f"{uid}/media_publish", creation_id=cont)["id"]
+    registro = {"media_id": mid, "tipo": "reel",
+                "publicado": datetime.now(RD).isoformat(timespec="seconds")}
+    (d / "PUBLICADO.json").write_text(json.dumps(registro, indent=2) + "\n")
+    try:
+        registro["permalink"] = _pedir("GET", mid, fields="permalink").get("permalink", "")
+        (d / "PUBLICADO.json").write_text(json.dumps(registro, indent=2) + "\n")
+    except SystemExit as e:
+        print(f"  (publicado, pero no se pudo leer el enlace: {e})")
+    print(f"  ✓ PUBLICADO {registro.get('permalink', mid)}")
+
+
+def latido():
+    """Un commit cada 20 días para que GitHub no apague el cron.
+
+    GitHub desactiva los cron de un repo que pasa 60 días sin commits, y no
+    avisa. Pasó: el último commit fue el 13 sep 2026, el cron se apagó el 12
+    nov y con él dejó de correr renovar(), así que el token también murió. Dos
+    fallos el mismo día por la misma causa. Publicar ya hace commit, pero solo
+    cuando hay algo que publicar; esto late aunque la cola esté vacía.
+    """
+    f = RAIZ / "LATIDO.txt"
+    hoy = datetime.now(RD).date()
+    if f.exists():
+        try:
+            if (hoy - datetime.strptime(f.read_text().split()[0], "%Y-%m-%d").date()).days < 20:
+                return
+        except (ValueError, IndexError):
+            pass
+    f.write_text(f"{hoy} · el cron sigue vivo; esto evita que GitHub lo apague\n")
+    print("  latido escrito (el cron no se apagará por inactividad)")
+
+
 def main():
     prueba = os.environ.get("PRUEBA", "").lower() == "true"
     fecha = os.environ.get("FECHA", "").strip() or datetime.now(RD).strftime("%Y-%m-%d")
@@ -254,6 +382,7 @@ def main():
     # Todos los días, haya post o no: así el token no se muere en una semana
     # sin publicaciones.
     renovar()
+    latido()
     if prueba:
         quien_soy()
 
