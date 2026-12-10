@@ -401,10 +401,19 @@ def comentar(d: Path, mid: str):
         return
     try:
         cid = _pedir("POST", f"{mid}/comments", message=texto)["id"]
-        print(f"  ✓ comentario puesto ({cid}). FÍJALO A MANO desde la app: "
-              "la API no puede.")
     except SystemExit as e:
         print(f"::warning title=Comentario no publicado::{e}")
+        return
+    # Queda anotado en PUBLICADO.json para que se sepa que ya está puesto. Sin
+    # esta marca no habría forma de distinguir «no lleva comentario» de «falló
+    # al ponerlo», y un relanzamiento escribiría el mismo comentario dos veces.
+    reg = d / "PUBLICADO.json"
+    if reg.exists():
+        datos = json.loads(reg.read_text())
+        datos["comentario_id"] = cid
+        reg.write_text(json.dumps(datos, indent=2) + "\n")
+    print(f"  ✓ comentario puesto ({cid}). FÍJALO A MANO desde la app: "
+          "la API no puede.")
 
 
 def publicar_reel(d: Path, ranura, prueba, uid, caption, v):
@@ -500,7 +509,20 @@ def main():
         return
     e = estado(d)
     if e == "publicado":
-        print("  ya estaba publicado; no se repite")
+        # media_publish NO se vuelve a llamar nunca: el post ya existe. Lo
+        # único que puede quedar pendiente es el primer comentario, que el 10
+        # dic 2026 se quedó sin poner en el reel del capítulo 2 por un fallo
+        # del código. Rematarlo aquí evita tener que escribirlo a mano.
+        datos = json.loads((d / "PUBLICADO.json").read_text())
+        if not (d / "comentario.txt").exists() or datos.get("comentario_id"):
+            print("  ya estaba publicado; no se repite")
+            return
+        print("  ya estaba publicado, pero le falta el primer comentario")
+        if prueba:
+            print("  PRUEBA: no se escribe nada")
+            return
+        token_vigente()
+        comentar(d, datos["media_id"])
         return
     if e == "cambiado":
         sys.exit("la entrada cambió después de aprobarse (la huella no coincide). "
