@@ -1,0 +1,23 @@
+A él le hicieron una película. Él puso su propio dinero.
+
+Tommy Flowers era hijo de un albañil e ingeniero del Correo británico. En plena guerra construyó Colossus, la primera computadora electrónica programable del mundo.
+
+En Bletchley Park no le creyeron. Le dijeron que siguiera por su cuenta, así que la construyó en los laboratorios del Correo poniendo dinero de su propio bolsillo. Hubo quien pidió que lo sacaran del proyecto por "malgastar buenas válvulas".
+
+Mil seiscientas válvulas. Funcionó en diciembre de 1943 y rompió su primer mensaje alemán el 5 de febrero de 1944. Antes que la ENIAC, que es la que se llevó el crédito.
+
+Acabó la guerra endeudado. El gobierno le dio mil libras, que no cubrían lo que él había puesto. Y repartió buena parte entre los técnicos que lo ayudaron a construirla y a probarla.
+
+Después pidió un préstamo al Banco de Inglaterra para construir otra máquina. Se lo negaron, porque el banco no creía que algo así pudiera funcionar. No podía decirles que ya había construido varias.
+
+Le ordenaron destruir todo. Él lo contó así: cogió los dibujos, los planos y toda la información sobre Colossus en papel, los metió en la caldera, y los vio arder.
+
+Estuvo callado treinta años. Ni su propia familia supo qué había hecho. Solo que era "un trabajo secreto e importante".
+
+¿Tú lo conocías? 💬
+
+Él construyó la máquina y se quedó sin crédito. Si tú quieres aprender a programar desde cero, el 15 de diciembre abro algo para eso. Sígueme para que no te lo pierdas.
+
+#programacion #historiadelacomputacion #colossus #alanturing #crisodevelop
+
+Fotos: Turing por Elliott & Fry (1951), Tommy Flowers (autor desconocido) y Colossus en funcionamiento, dominio público; reconstrucción de Colossus, Mike McBey, CC BY 2.0; placa de Dollis Hill, Spudgun67, CC BY-SA 4.0. Vía Wikimedia Commons.
