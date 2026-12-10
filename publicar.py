@@ -1,10 +1,21 @@
 #!/usr/bin/env python3
-"""Publica en Instagram el carrusel que toque hoy. Lo corre GitHub Actions cada
-mañana (.github/workflows/publicar.yml), no la Mac: así sale aunque la Mac esté
-apagada.
+"""Publica en Instagram lo que toque en la ranura de ahora. Lo corre GitHub
+Actions (.github/workflows/publicar.yml), no la Mac: así sale aunque la Mac
+esté apagada.
+
+DOS RANURAS AL DÍA, desde el 9 dic 2026. La carpeta de la cola lleva la hora
+pegada cuando no es la de la mañana:
+
+    cola/2026-12-10         → sale a las 7:00 de RD  (como siempre)
+    cola/2026-12-10-19      → sale a las 19:00 de RD
+
+Lo de la mañana NO cambió de nombre a propósito: las entradas viejas y las que
+se encolen sin `--hora` se siguen llamando igual y salen igual. Hizo falta una
+ranura de tarde porque el 10 dic 2026 había un reel de mañana y un carrusel que
+Criso quiso de noche, y una carpeta por fecha solo daba para uno.
 
 La API de Instagram no programa: publica en el momento en que se la llama. Por
-eso el workflow arranca a las 6:30 de RD y este script espera hasta las 7:00 en
+eso cada ranura arranca una hora antes y este script espera hasta la hora en
 punto (GitHub suele disparar los cron con retraso, nunca antes).
 
 NADA SALE SIN LA APROBACIÓN DE CRISO. Las reglas, en este orden:
@@ -33,7 +44,14 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent
 COLA = RAIZ / "cola"
 RD = timezone(timedelta(hours=-4))       # Santo Domingo, sin horario de verano
-HORA = (7, 0)                            # hora de RD a la que sale el post
+HORA_MANANA = 7                          # la ranura sin hora en el nombre
+# Ventana de cada ranura. El «después» es ancho a propósito: el 12 sep 2026
+# GitHub lanzó un cron tres horas tarde, y antes de haber dos ranuras el script
+# publicaba igual por tarde que fuera. Con 8 h sigue haciéndolo y aun así no se
+# toca con la otra ranura, que está a 12 h: la mañana coge de 4:00 a 15:00 y la
+# tarde de 16:00 en adelante.
+VENTANA_ANTES = 3 * 3600
+VENTANA_DESPUES = 8 * 3600
 API = "https://graph.instagram.com"
 AVISO_DIAS = 7                           # falla si al token le queda menos
 
@@ -108,7 +126,7 @@ def _pedir(metodo, ruta, **datos):
     return j
 
 
-def urls_publicas(fecha, lista):
+def urls_publicas(ranura, lista):
     """URLs de jsDelivr fijadas al commit, comprobadas una por una.
 
     Si jsDelivr no responde, prueba con raw.githubusercontent.com. Antes de darle
@@ -123,8 +141,8 @@ def urls_publicas(fecha, lista):
     sha = subprocess.run(["git", "-C", str(RAIZ), "rev-parse", "HEAD"],
                          capture_output=True, text=True).stdout.strip() \
         or os.environ["GITHUB_SHA"]
-    bases = [f"https://cdn.jsdelivr.net/gh/{repo}@{sha}/cola/{fecha}",
-             f"https://raw.githubusercontent.com/{repo}/{sha}/cola/{fecha}"]
+    bases = [f"https://cdn.jsdelivr.net/gh/{repo}@{sha}/cola/{ranura}",
+             f"https://raw.githubusercontent.com/{repo}/{sha}/cola/{ranura}"]
     salida = []
     for f in lista:
         buena = None
@@ -184,16 +202,47 @@ def url_video(v):
     return v["url"], v.get("cover_url")
 
 
-def esperar_hasta(fecha):
-    objetivo = datetime.strptime(fecha, "%Y-%m-%d").replace(
-        hour=HORA[0], minute=HORA[1], tzinfo=RD)
+def partir(ranura: str):
+    """«2026-12-10» → (fecha, 7).  «2026-12-10-19» → (fecha, 19)."""
+    trozos = ranura.split("-")
+    if len(trozos) == 4:
+        return "-".join(trozos[:3]), int(trozos[3])
+    return ranura, HORA_MANANA
+
+
+def cuando(ranura: str) -> datetime:
+    fecha, hora = partir(ranura)
+    return datetime.strptime(fecha, "%Y-%m-%d").replace(hour=hora, tzinfo=RD)
+
+
+def esperar_hasta(ranura):
+    objetivo = cuando(ranura)
     falta = (objetivo - datetime.now(RD)).total_seconds()
     if falta > 2 * 3600:
-        sys.exit(f"faltan {falta/3600:.1f} h para las {HORA[0]}:{HORA[1]:02d}; "
+        sys.exit(f"faltan {falta/3600:.1f} h para las {objetivo:%H:%M}; "
                  "demasiado pronto, no se espera tanto")
     if falta > 0:
-        print(f"  esperando {falta/60:.0f} min hasta las {HORA[0]}:{HORA[1]:02d} (RD)…")
+        print(f"  esperando {falta/60:.0f} min hasta las {objetivo:%H:%M} (RD)…")
         time.sleep(falta)
+
+
+def ranura_de_ahora():
+    """La carpeta de la cola que le toca a ESTE disparo.
+
+    Mira todas las carpetas del día y coge la que caiga en la ventana de ahora.
+    Así el cron de la mañana no se lleva por delante la entrada de la tarde
+    (se saldría por «demasiado pronto» y el día entero quedaría sin publicar).
+    """
+    ahora = datetime.now(RD)
+    hoy = ahora.strftime("%Y-%m-%d")
+    candidatas = []
+    for d in sorted(COLA.glob(f"{hoy}*")):
+        if not d.is_dir():
+            continue
+        falta = (cuando(d.name) - ahora).total_seconds()
+        if -VENTANA_DESPUES <= falta <= VENTANA_ANTES:
+            candidatas.append((abs(falta), d.name))
+    return min(candidatas)[1] if candidatas else None
 
 
 EXPIRA = RAIZ / "TOKEN_EXPIRA.txt"
@@ -283,14 +332,14 @@ def token_vigente():
     print(f"  token vigente, le quedan {quedan} días")
 
 
-def publicar(d: Path, fecha, prueba, uid):
+def publicar(d: Path, ranura, prueba, uid):
     caption = (d / "caption.txt").read_text().strip()
     v = video(d)
     if v:
-        return publicar_reel(d, fecha, prueba, uid, caption, v)
+        return publicar_reel(d, ranura, prueba, uid, caption, v)
 
     lista = fotos(d)
-    urls = urls_publicas(fecha, lista)
+    urls = urls_publicas(ranura, lista)
 
     hijos = []
     for f, url in zip(lista, urls):
@@ -315,7 +364,7 @@ def publicar(d: Path, fecha, prueba, uid):
         print("  PRUEBA: todo bien hasta aquí. No se publica nada.")
         return
 
-    esperar_hasta(fecha)
+    esperar_hasta(ranura)
     mid = _pedir("POST", f"{uid}/media_publish", creation_id=padre)["id"]
     # PUBLICADO.json se escribe YA, antes de pedir nada más: si lo que sigue
     # fallara y el archivo no existiera, relanzar el job publicaría dos veces.
@@ -358,7 +407,7 @@ def comentar(d: Path, mid: str):
         print(f"::warning title=Comentario no publicado::{e}")
 
 
-def publicar_reel(d: Path, fecha, prueba, uid, caption, v):
+def publicar_reel(d: Path, ranura, prueba, uid, caption, v):
     """Un reel: un solo contenedor, sin hijos.
 
     Dos diferencias con el carrusel, y las dos muerden:
@@ -393,7 +442,7 @@ def publicar_reel(d: Path, fecha, prueba, uid, caption, v):
         print("  PRUEBA: todo bien hasta aquí. No se publica nada.")
         return
 
-    esperar_hasta(fecha)
+    esperar_hasta(ranura)
     mid = _pedir("POST", f"{uid}/media_publish", creation_id=cont)["id"]
     registro = {"media_id": mid, "tipo": "reel",
                 "publicado": datetime.now(RD).isoformat(timespec="seconds")}
@@ -429,9 +478,10 @@ def latido():
 
 def main():
     prueba = os.environ.get("PRUEBA", "").lower() == "true"
-    fecha = os.environ.get("FECHA", "").strip() or datetime.now(RD).strftime("%Y-%m-%d")
-    d = COLA / fecha
-    print(f"cola/{fecha} · {'PRUEBA' if prueba else 'de verdad'}")
+    ranura = os.environ.get("FECHA", "").strip() or ranura_de_ahora()
+    print(f"cola/{ranura or '(nada en esta ranura)'} · "
+          f"{'PRUEBA' if prueba else 'de verdad'}")
+    d = COLA / ranura if ranura else None
 
     # Todos los días, haya post o no: así el token no se muere en una semana
     # sin publicaciones.
@@ -440,8 +490,8 @@ def main():
     if prueba:
         quien_soy()
 
-    if not d.is_dir():
-        print("  no hay nada en la cola para hoy")
+    if d is None or not d.is_dir():
+        print("  no hay nada en la cola para esta ranura")
         return
     e = estado(d)
     if e == "publicado":
@@ -458,7 +508,7 @@ def main():
 
     token_vigente()
     uid = os.environ.get("IG_USER_ID", "").strip() or quien_soy()
-    publicar(d, fecha, prueba, uid)
+    publicar(d, ranura, prueba, uid)
 
 
 if __name__ == "__main__":
