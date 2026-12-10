@@ -1,0 +1,5 @@
+Para que nadie se confunda: Colossus no era la máquina de Turing. Turing hizo la Bombe, contra Enigma; Colossus iba contra otro cifrado, el Lorenz. Y los algoritmos los sacó Bill Tutte. Lo de Flowers fue construir la máquina, que es lo que nadie creía posible.
+
+Pero sí se conocían. Turing fue quien lo buscó en 1941 para que le construyera un contador. Se llevaban bien.
+
+¿Tú lo conocías o es la primera vez que oyes su nombre? Dímelo aquí abajo 👇
