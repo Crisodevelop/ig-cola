@@ -453,6 +453,11 @@ def publicar_reel(d: Path, ranura, prueba, uid, caption, v):
     except SystemExit as e:
         print(f"  (publicado, pero no se pudo leer el enlace: {e})")
     print(f"  ✓ PUBLICADO {registro.get('permalink', mid)}")
+    # Esta línea faltaba. Los carruseles dejaban su comentario puesto desde el
+    # primer día y los reels no: el del capítulo 2 salió el 10 dic 2026 a las
+    # 7:18 sin su «¿En qué parte lo dejaste tú?», y Criso lo tuvo que escribir a
+    # mano. La vía del reel se añadió el 9 dic y se quedó sin esta llamada.
+    comentar(d, mid)
 
 
 def latido():
