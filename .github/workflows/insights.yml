@@ -1,0 +1,42 @@
+name: Metricas de los posts
+on:
+  workflow_dispatch:
+    inputs:
+      dias:
+        description: "Cuantos dias hacia atras"
+        required: false
+        default: "180"
+      tope:
+        description: "Tope de posts (para probar, pon 1)"
+        required: false
+        default: "300"
+
+# Solo lectura, y se queda asi. Este workflow no publica, no borra y no escribe
+# en el repo: saca el CSV como artefacto. El token no sale de los secrets.
+permissions: { contents: read }
+
+jobs:
+  leer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+
+      - run: pip install --quiet requests
+
+      - name: Leer metricas
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          DIAS: ${{ inputs.dias }}
+          TOPE: ${{ inputs.tope }}
+          SALIDA: insights.csv
+        run: python3 insights.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: insights
+          path: insights.csv
+          retention-days: 30
