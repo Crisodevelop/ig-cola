@@ -1,0 +1,12 @@
+{
+  "url": "https://github.com/Crisodevelop/ig-cola/releases/download/reel-2026-12-13-19/REEL.mp4",
+  "sha256": "30760d13514c0848b595ae2006708c031dd64b14f1aa75e446844386cd315f6d",
+  "dur": 51.8,
+  "bytes": 51558009,
+  "origen": "Criso/Reels/20261213-Codigo/CAP4-NUEVO/cap4.mp4",
+  "trial": {
+    "graduation_strategy": "MANUAL"
+  },
+  "cover_url": "https://github.com/Crisodevelop/ig-cola/releases/download/reel-2026-12-13-19/PORTADA.jpg",
+  "cover_sha256": "080105f4aa4ac0755f086d371318ed894b3b523d28f8f9755952fa947d9d5e78"
+}
