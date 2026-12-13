@@ -1,0 +1,11 @@
+La misma variable en cinco lenguajes. Y lo que cada uno te obliga a decir antes de dejarte seguir.
+
+Python no te pide nada. JavaScript te hace declarar que va a cambiar. PHP te pide el dólar. Go deduce el tipo solo si usas los dos puntos. Y Rust no te deja tocarla hasta que escribes mut.
+
+Cambia la ceremonia, no la idea: un nombre pegado a un valor. Por eso el que sabe uno aprende el siguiente rápido.
+
+Un detalle que comprobé en la especificación de Go y no sabía: edad := 30 solo vale dentro de una función. Al nivel del paquete hay que escribir var edad = 30.
+
+¿Cuál te falta? 💬
+
+#programacion #aprenderaprogramar #python #javascript #desarrollador #crisodevelop
