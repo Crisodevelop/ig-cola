@@ -431,8 +431,23 @@ def publicar_reel(d: Path, ranura, prueba, uid, caption, v):
              "share_to_feed": "true"}
     if cover:
         datos["cover_url"] = cover
+    # TRIAL REEL. Meta lo abrio en la API el 3 dic 2025. Con trial_params el
+    # reel se ensena primero a quien NO sigue la cuenta, y los seguidores no lo
+    # ven hasta que se gradua. graduation_strategy:
+    #   MANUAL         · lo gradua Criso a mano desde la app si funciona
+    #   SS_PERFORMANCE · Instagram lo gradua solo si rinde
+    # Va como JSON dentro del form, no como campos sueltos.
+    trial = v.get("trial")
+    if trial:
+        datos["trial_params"] = json.dumps(
+            {"graduation_strategy": trial.get("graduation_strategy", "MANUAL")})
+        # share_to_feed y trial no se llevan: un trial no esta en el perfil
+        # hasta graduarse, y mandar los dos hace que Meta ignore el trial sin
+        # avisar. Se quita a proposito.
+        datos.pop("share_to_feed", None)
     cont = _pedir("POST", f"{uid}/media", **datos)["id"]
-    print(f"  contenedor del reel: {cont} ({v.get('dur', '?')} s)")
+    print(f"  contenedor del reel: {cont} ({v.get('dur', '?')} s)"
+          + (f" · TRIAL ({trial.get('graduation_strategy', 'MANUAL')})" if trial else ""))
 
     for i in range(72):                   # hasta 12 minutos
         st = _pedir("GET", cont, fields="status_code")["status_code"]
