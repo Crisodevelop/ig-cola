@@ -53,6 +53,17 @@ HORA_MANANA = 7                          # la ranura sin hora en el nombre
 VENTANA_ANTES = 3 * 3600
 VENTANA_DESPUES = 8 * 3600
 API = "https://graph.instagram.com"
+# Sin version en la URL, Meta sirve la version por defecto de la app, que es
+# vieja, y los parametros nuevos no existen alli: no da error, simplemente los
+# tira. El 13 dic 2026 el cap 4 salio como reel NORMAL por esto, con
+# trial_params mandado y aceptado sin una queja.
+#
+# La version fija se usa SOLO donde hace falta, que hoy es el contenedor de un
+# trial. Todo lo demas sigue sin version y por tanto igual que siempre: el
+# carrusel y los reels normales llevan meses publicando bien y no se tocan en
+# semana de lanzamiento por un parametro que no usan.
+API_VER = "v27.0"                        # la version que documenta trial reels
+API_FIJA = f"https://graph.instagram.com/{API_VER}"
 AVISO_DIAS = 7                           # falla si al token le queda menos
 
 
@@ -107,22 +118,36 @@ def estado(d: Path) -> str:
 
 
 # ------------------------------------------------------------- instagram
-def _pedir(metodo, ruta, **datos):
+def _crudo(metodo, ruta, _json=False, _ver=False, **datos):
+    """La llamada pelada: devuelve (codigo, respuesta) y NO corta el proceso.
+
+    `_json` manda un cuerpo JSON de verdad en vez de un formulario. Hace falta
+    para `trial_params`, que es un objeto anidado: en un formulario se pierde.
+    `_ver` usa la version fija de la API en vez de la que sirva Meta por
+    defecto. Solo lo pide el trial.
+    """
     import requests
-    datos["access_token"] = os.environ["IG_TOKEN"]
-    url = f"{API}/{ruta}"
+    token = os.environ["IG_TOKEN"]
+    url = f"{API_FIJA if _ver else API}/{ruta}"
     if metodo == "GET":
-        r = requests.get(url, params=datos, timeout=60)
+        r = requests.get(url, params={**datos, "access_token": token}, timeout=60)
+    elif _json:
+        r = requests.post(url, params={"access_token": token}, json=datos,
+                          timeout=60)
     else:
-        r = requests.post(url, data=datos, timeout=60)
+        r = requests.post(url, data={**datos, "access_token": token}, timeout=60)
     try:
-        j = r.json()
+        return r.status_code, r.json()
     except ValueError:
-        j = {"texto": r.text[:300]}
-    if r.status_code != 200 or "error" in j:
+        return r.status_code, {"texto": r.text[:300]}
+
+
+def _pedir(metodo, ruta, _json=False, _ver=False, **datos):
+    codigo, j = _crudo(metodo, ruta, _json=_json, _ver=_ver, **datos)
+    if codigo != 200 or "error" in j:
         # nunca imprimir el token
         sys.exit(f"Instagram rechazó {metodo} {ruta.split('?')[0]} "
-                 f"({r.status_code}): {json.dumps(j, ensure_ascii=False)}")
+                 f"({codigo}): {json.dumps(j, ensure_ascii=False)}")
     return j
 
 
@@ -428,6 +453,30 @@ def comentar(d: Path, mid: str):
           "la API no puede.")
 
 
+def comprobar_trial(uid, url):
+    """Se asegura de que esta API entiende trial_params ANTES de publicar.
+
+    El fallo que esto evita es el peor que tiene Meta: cuando la version de la
+    API no conoce un parametro, no protesta. Se lo traga, publica un reel
+    normal y el log dice que todo fue bien. Asi salio el cap 4 el 13 dic 2026.
+
+    La prueba es mandar a proposito una estrategia que NO existe:
+      · si Meta contesta con error, valida el enum, o sea que lo entiende
+      · si lo acepta tan tranquilo, lo esta ignorando y hay que parar
+    El contenedor de la prueba no se publica y Meta lo caduca solo en 24 h.
+    """
+    codigo, j = _crudo("POST", f"{uid}/media", _json=True, _ver=True,
+                       media_type="REELS", video_url=url,
+                       trial_params={"graduation_strategy": "NO_EXISTE_ADREDE"})
+    if codigo != 200 or "error" in j:
+        print("  trial_params: la API lo valida, seguimos")
+        return
+    sys.exit(
+        f"ESTA API SE TRAGA trial_params SIN ENTENDERLO (dio {j.get('id')}).\n"
+        f"Publicar ahora sacaria un reel NORMAL que verian sus seguidores, que\n"
+        f"es justo lo que no se quiere. Revisa API_VER, ahora {API_VER}.")
+
+
 def publicar_reel(d: Path, ranura, prueba, uid, caption, v):
     """Un reel: un solo contenedor, sin hijos.
 
@@ -443,20 +492,22 @@ def publicar_reel(d: Path, ranura, prueba, uid, caption, v):
              "share_to_feed": "true"}
     if cover:
         datos["cover_url"] = cover
-    # TRIAL REEL. Meta lo abrio en la API el 3 dic 2025. Con trial_params el
-    # reel se ensena primero a quien NO sigue la cuenta, y los seguidores no lo
-    # ven hasta que se gradua. graduation_strategy:
+    # TRIAL REEL. Con trial_params el reel se ensena primero a quien NO sigue la
+    # cuenta, y los seguidores no lo ven hasta que se gradua. graduation_strategy:
     #   MANUAL         · lo gradua Criso a mano desde la app si funciona
     #   SS_PERFORMANCE · Instagram lo gradua solo si rinde
-    # Va como JSON dentro del form, no como campos sueltos.
+    # Va como OBJETO anidado y en un cuerpo JSON, que es como lo documenta Meta.
+    # Metido como texto dentro de un formulario no llega.
     trial = v.get("trial")
     if trial:
-        datos["trial_params"] = json.dumps(
-            {"graduation_strategy": trial.get("graduation_strategy", "MANUAL")})
-        # share_to_feed y trial no se llevan: un trial no esta en el perfil
-        # hasta graduarse, y mandar los dos hace que Meta ignore el trial sin
-        # avisar. Se quita a proposito.
+        comprobar_trial(uid, url)
+        datos["trial_params"] = {
+            "graduation_strategy": trial.get("graduation_strategy", "MANUAL")}
+        # share_to_feed se quita: un trial no esta en el perfil hasta graduarse.
+        # La documentacion no dice que choquen, es criterio nuestro.
         datos.pop("share_to_feed", None)
+        datos["_json"] = True
+        datos["_ver"] = True
     cont = _pedir("POST", f"{uid}/media", **datos)["id"]
     print(f"  contenedor del reel: {cont} ({v.get('dur', '?')} s)"
           + (f" · TRIAL ({trial.get('graduation_strategy', 'MANUAL')})" if trial else ""))
