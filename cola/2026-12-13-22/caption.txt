@@ -1,0 +1,9 @@
+Brendan Eich tuvo diez días para inventar un lenguaje.
+
+Netscape necesitaba algo que corriera dentro del navegador y se lo pidió en mayo del 95. Diez días después entregó un prototipo. Lo llamaron Mocha, luego LiveScript, y al final JavaScript, por montarse encima del nombre de Java, que era lo que todo el mundo quería en ese momento.
+
+Treinta años después casi toda la web corre encima de aquellas dos semanas. Y las prisas siguen ahí a la vista: typeof null todavía responde "object".
+
+¿Cuál fue tu primer lenguaje?
+
+#javascript #programacion #historiadelcodigo #desarrollador #crisodevelop

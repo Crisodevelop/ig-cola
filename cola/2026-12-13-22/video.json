@@ -1,0 +1,12 @@
+{
+  "url": "https://github.com/Crisodevelop/ig-cola/releases/download/reel-2026-12-13-22/REEL.mp4",
+  "sha256": "a76c90eca9d61af51855417dab21c01f7bd0b9f3539323b74fe03a4dce92d864",
+  "dur": 59.6,
+  "bytes": 88408983,
+  "origen": "Criso/Reels/20261213-Eich/eich.mp4",
+  "trial": {
+    "graduation_strategy": "MANUAL"
+  },
+  "cover_url": "https://github.com/Crisodevelop/ig-cola/releases/download/reel-2026-12-13-22/PORTADA.jpg",
+  "cover_sha256": "04e1180ce0064f1bb85c8a12c4d4dc205ea7dbc4f4274eda2e0f6ae62c223405"
+}
