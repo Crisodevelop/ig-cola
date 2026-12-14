@@ -203,16 +203,28 @@ def url_video(v):
 
 
 def partir(ranura: str):
-    """«2026-12-10» → (fecha, 7).  «2026-12-10-19» → (fecha, 19)."""
+    """El nombre de la carpeta, en fecha, hora y minuto.
+
+      «2026-12-10»      → (fecha, 7, 0)    la de la mañana, sin hora detrás
+      «2026-12-10-19»   → (fecha, 19, 0)   hora en punto, dos dígitos
+      «2026-12-10-2130» → (fecha, 21, 30)  con minutos, cuatro dígitos
+
+    Los minutos se abrieron el 13 dic 2026: Criso pidió un reel «a las 9:30»
+    y hasta entonces solo cabían horas en punto.
+    """
     trozos = ranura.split("-")
     if len(trozos) == 4:
-        return "-".join(trozos[:3]), int(trozos[3])
-    return ranura, HORA_MANANA
+        cola = trozos[3]
+        if len(cola) == 4:
+            return "-".join(trozos[:3]), int(cola[:2]), int(cola[2:])
+        return "-".join(trozos[:3]), int(cola), 0
+    return ranura, HORA_MANANA, 0
 
 
 def cuando(ranura: str) -> datetime:
-    fecha, hora = partir(ranura)
-    return datetime.strptime(fecha, "%Y-%m-%d").replace(hour=hora, tzinfo=RD)
+    fecha, hora, minuto = partir(ranura)
+    return datetime.strptime(fecha, "%Y-%m-%d").replace(
+        hour=hora, minute=minuto, tzinfo=RD)
 
 
 def esperar_hasta(ranura):

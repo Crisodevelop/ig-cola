@@ -5,6 +5,12 @@ name: Publicar en Instagram
 #
 #   10:00 UTC → 6:00 de RD → publica cola/<fecha>      a las 7:00
 #   22:00 UTC → 18:00 de RD → publica cola/<fecha>-19  a las 19:00
+#   01:00 UTC → 21:00 de RD → publica cola/<fecha>-2130 a las 21:30
+#
+# La tanda de noche se añadió el 13 dic 2026: Criso pidió un reel «a las 9:30»
+# para ver cómo responde ese contenido a esa hora. Ojo con el UTC: las 21:30 de
+# RD del día 13 son la 01:30 UTC del día 14, así que su cron va en la madrugada
+# siguiente y la carpeta sigue llevando la fecha del 13.
 #
 # Si en esa ranura no hay nada aprobado, termina en verde sin tocar nada. La de
 # tarde se añadió el 9 dic 2026: hacía falta sacar un reel de mañana y un
@@ -22,6 +28,8 @@ on:
     - cron: "0 22 * * *"
     - cron: "20 22 * * *"
     - cron: "40 22 * * *"
+    - cron: "0 1 * * *"
+    - cron: "20 1 * * *"
   workflow_dispatch:
     inputs:
       prueba:
