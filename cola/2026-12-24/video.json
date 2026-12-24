@@ -1,0 +1,12 @@
+{
+  "url": "https://github.com/Crisodevelop/ig-cola/releases/download/reel-2026-12-24/REEL.mp4",
+  "sha256": "8ff374b7201a758b96e98aebbcbc120cb9da228862bcbf1ab4173bad808d7ea1",
+  "dur": 41.4,
+  "bytes": 22129778,
+  "origen": "Criso/Reels/20261224-Prompt-Taller/PROMPT-TALLER.mp4",
+  "trial": {
+    "graduation_strategy": "MANUAL"
+  },
+  "cover_url": "https://github.com/Crisodevelop/ig-cola/releases/download/reel-2026-12-24/PORTADA.jpg",
+  "cover_sha256": "f27b424204a270da6f9bc4be367f8b06902743e6d601fbc315d443ad2b34959c"
+}

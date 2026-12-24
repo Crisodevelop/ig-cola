@@ -1,0 +1,9 @@
+Le pedí cambiar el color de un botón en nueve líneas y me rehízo la página entera. No fue por largo: mezclé cuatro pedidos y dos chocaban.
+
+La guía de Anthropic: piensa en Claude como un empleado brillante pero nuevo que no conoce tu forma de trabajar. Y su prueba: si un compañero sin contexto se confunde con tu pedido, Claude también.
+
+En una línea: qué quieres, dónde, y cómo sabes que está bien. Diez segundos y cambió una sola línea.
+
+¿Cuántas líneas tiene tu último pedido?
+
+#claudecode #ia #programacion #inteligenciaartificial #desarrolloweb
