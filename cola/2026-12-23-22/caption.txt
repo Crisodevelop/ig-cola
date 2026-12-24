@@ -1,0 +1,9 @@
+MCP es la forma de conectar Claude Code con otras herramientas: tu navegador, GitHub, una base de datos. Sin eso solo ve tus archivos.
+
+Mi caso: lo tengo conectado a Chrome. Le pido que abra mi página y la pruebe como un usuario, y lo hace en mi navegador mientras yo miro.
+
+Para empezar: claude mcp add y el servidor que quieras. Con /mcp ves lo que tienes conectado. Cada conexión la autorizas tú.
+
+¿Qué conectarías primero?
+
+#claudecode #mcp #programacion #inteligenciaartificial #desarrolloweb

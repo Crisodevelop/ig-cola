@@ -1,0 +1,12 @@
+{
+  "url": "https://github.com/Crisodevelop/ig-cola/releases/download/reel-2026-12-23-22/REEL.mp4",
+  "sha256": "f5197e9636afb8e913384af1fafab89220961b93289b056d768765e7833fc8e0",
+  "dur": 39.5,
+  "bytes": 19350639,
+  "origen": "Criso/Reels/20261223-Mcp-3D/MCP-3D.mp4",
+  "trial": {
+    "graduation_strategy": "MANUAL"
+  },
+  "cover_url": "https://github.com/Crisodevelop/ig-cola/releases/download/reel-2026-12-23-22/PORTADA.jpg",
+  "cover_sha256": "ac18f90407ed7a7ab46d364077dce7aa2ab89191af7744b414b77b5709ed6685"
+}
