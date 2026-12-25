@@ -3,6 +3,11 @@ name: Publicar en Instagram
 # DOS RANURAS al día, las dos arrancando una hora antes; publicar.py espera
 # hasta la hora en punto y coge la carpeta de la cola que le toque:
 #
+#   12:00 UTC →  8:00 de RD → publica cola/<fecha>-8    a las 8:00
+#   14:00 UTC → 10:00 de RD → publica cola/<fecha>-10   a las 10:00
+#   16:00 UTC → 12:00 de RD → publica cola/<fecha>-12   a las 12:00
+#   18:00 UTC → 14:00 de RD → publica cola/<fecha>-14   a las 14:00
+#   20:00 UTC → 16:00 de RD → publica cola/<fecha>-16   a las 16:00
 #   10:00 UTC → 6:00 de RD → publica cola/<fecha>      a las 7:00
 #   22:00 UTC → 18:00 de RD → publica cola/<fecha>-19  a las 19:00
 #   00:40 UTC → 20:40 de RD → publica cola/<fecha>-2130 a las 21:30
@@ -23,6 +28,20 @@ name: Publicar en Instagram
 # `concurrency`, ven el PUBLICADO.json y no repiten.
 on:
   schedule:
+    # Cada dos horas, del 24 dic 2026: Criso quiso soltar seis reels seguidos
+    # a lo largo del día, uno cada dos horas. No hizo falta tocar publicar.py:
+    # `ranura_de_ahora` coge la carpeta más cercana al disparo, así que con un
+    # cron por ranura cada una se lleva la suya.
+    - cron: "0 12 * * *"
+    - cron: "20 12 * * *"
+    - cron: "0 14 * * *"
+    - cron: "20 14 * * *"
+    - cron: "0 16 * * *"
+    - cron: "20 16 * * *"
+    - cron: "0 18 * * *"
+    - cron: "20 18 * * *"
+    - cron: "0 20 * * *"
+    - cron: "20 20 * * *"
     - cron: "0 10 * * *"
     - cron: "20 10 * * *"
     - cron: "40 10 * * *"
