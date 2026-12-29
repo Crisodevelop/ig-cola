@@ -40,6 +40,13 @@ METRICAS = [
     "views",             # sustituyó a «plays» en los reels
     "profile_visits",
     "follows",
+    # LAS DOS QUE DECIDEN EN UN TRIAL. Criso mide los reels por tiempo medio
+    # y no por vistas: un reel con muchas vistas y dos segundos de media es
+    # un reel que la gente saltó. Van las últimas a propósito, porque solo
+    # valen para REELS: en un carrusel Meta las rechaza y el reintento de
+    # una en una las deja en `metricas_caidas` sin tumbar el resto.
+    "ig_reels_avg_watch_time",        # milisegundos de media por vista
+    "ig_reels_video_view_total_time",  # milisegundos sumados de todas
 ]
 
 
@@ -129,6 +136,11 @@ def main():
             "vistas": met.get("views", ""),
             "visitas_perfil": met.get("profile_visits", ""),
             "seguidores": met.get("follows", ""),
+            # De milisegundos a segundos: en ms no se lee de un vistazo.
+            "seg_medios": round(met["ig_reels_avg_watch_time"] / 1000, 1)
+                          if met.get("ig_reels_avg_watch_time") else "",
+            "seg_totales": round(met["ig_reels_video_view_total_time"] / 1000)
+                           if met.get("ig_reels_video_view_total_time") else "",
             "permalink": p.get("permalink", ""),
             "inicio_caption": (p.get("caption") or "").replace("\n", " ")[:90],
             "metricas_caidas": " ".join(caidas),
